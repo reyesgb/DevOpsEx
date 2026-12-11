@@ -4,6 +4,5 @@ __pycache__/
 .venv/
 .git/
 kubernetes/
-test_app.py
 .pytest_cache/
 .coverage
