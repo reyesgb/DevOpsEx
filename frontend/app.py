@@ -72,6 +72,9 @@ HTML_TEMPLATE = """
 </body>
 </html>
 """
+@app.route('/health')
+def health():
+    return {"status": "ok"}, 200
 
 @app.route('/')
 def index():
@@ -82,7 +85,7 @@ def show_posts():
     posts_data = None
     error_message = None
     try:
-        response = requests.get(BACKEND1_URL + '/posts')
+        response = requests.get(BACKEND1_URL + '/posts', timeout=5)
         response.raise_for_status() # Lanza una excepción para errores HTTP
         posts_data = response.json()
     except requests.exceptions.RequestException as e:
@@ -94,7 +97,7 @@ def show_users():
     users_data = None
     error_message = None
     try:
-        response = requests.get(BACKEND2_URL + '/users')
+        response = requests.get(BACKEND2_URL + '/users', timeout=5)
         response.raise_for_status() # Lanza una excepción para errores HTTP
         users_data = response.json()
     except requests.exceptions.RequestException as e:
