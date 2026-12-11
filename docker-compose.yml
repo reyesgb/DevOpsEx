@@ -1,0 +1,26 @@
+services:
+  backend1-service:
+    build:
+      context: ./backend1
+      target: production
+    ports:
+      - "5001:5001"
+
+  backend2-service:
+    build:
+      context: ./backend2
+      target: production
+    ports:
+      - "5002:5002"
+
+  frontend:
+    build:
+      context: ./frontend
+      target: production
+    ports:
+      - "5000:5000"
+    depends_on:
+      backend1-service:
+        condition: service_healthy
+      backend2-service:
+        condition: service_healthy
