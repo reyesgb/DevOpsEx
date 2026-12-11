@@ -1,17 +1,24 @@
-# Usa un tiempo de ejecución oficial de Python como imagen base
-FROM python:3.9-slim-buster
-
-# Establece el directorio de trabajo dentro del contenedor
+# ---------- Base: dependencias de producción ----------
+FROM python:3.12-slim AS base
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Instala cualquier paquete necesario
-RUN pip install Flask requests
+# ---------- Test: ejecuta las pruebas unitarias ----------
+FROM base AS test
+COPY requirements-dev.txt .
+RUN pip install --no-cache-dir -r requirements-dev.txt
+COPY . .
+RUN pytest -v
 
-# Copia el contenido del directorio actual al contenedor en /app
-COPY . /app
-
-# Expone el puerto 5000 al exterior del contenedor
+# ---------- Production: imagen final liviana ----------
+FROM base AS production
+RUN useradd --create-home --uid 10001 appuser
+COPY app.py .
+USER appuser
 EXPOSE 5000
-
-# Ejecuta la aplicación cuando el contenedor se inicie
-CMD ["python", "app.py"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')" || exit 1
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "app:app"]
