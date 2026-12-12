@@ -16,6 +16,6 @@ spec:
     spec:
       containers:
       - name: backend2
-        image: profegabogrobier/backend2-service:latest
+        image: psreyes777/backend2-service:latest
         ports:
         - containerPort: 5002

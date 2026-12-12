@@ -16,6 +16,6 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: profegabogrobier/frontend-service:latest
+        image: psreyes777/frontend-service:latest
         ports:
         - containerPort: 5000
