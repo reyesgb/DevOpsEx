@@ -1,0 +1,79 @@
+name: CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance-tests:
+    name: Pruebas de aceptacion en Kubernetes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Crear cluster de prueba (kind)
+        run: kind create cluster --name staging --wait 120s
+
+      - name: Desplegar los tres servicios
+        run: |
+          kubectl create namespace staging
+          for s in backend1 backend2 frontend; do
+            kubectl apply -n staging -f $s/kubernetes/deployment.yaml -f $s/kubernetes/service.yaml
+          done
+
+      - name: Esperar a que los pods esten listos
+        run: |
+          for s in backend1 backend2 frontend; do
+            kubectl rollout status deployment/$s-deployment -n staging --timeout=180s
+          done
+
+      - name: Pruebas de aceptacion
+        run: |
+          kubectl port-forward -n staging svc/frontend-service 8080:80 &
+          sleep 5
+          curl -fsS --retry 5 --retry-delay 3 --retry-connrefused http://localhost:8080/health
+          curl -fsS --retry 3 --retry-delay 3 -X POST http://localhost:8080/show_posts | grep -q '"userId"'
+          curl -fsS --retry 3 --retry-delay 3 -X POST http://localhost:8080/show_users | grep -q '"username"'
+          echo "Pruebas de aceptacion superadas"
+
+      - name: Diagnostico si algo falla
+        if: failure()
+        run: |
+          kubectl get pods -n staging -o wide
+          kubectl describe pods -n staging | tail -80
+
+  deploy-production:
+    name: Despliegue en produccion simulada
+    needs: acceptance-tests
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Crear cluster de produccion simulada (kind)
+        run: kind create cluster --name production --wait 120s
+
+      - name: Desplegar manifiestos (deployment, service y HPA)
+        run: |
+          for s in backend1 backend2 frontend; do
+            kubectl apply -f $s/kubernetes
+          done
+
+      - name: Registrar el commit desplegado (trazabilidad)
+        run: |
+          for s in backend1 backend2 frontend; do
+            kubectl annotate deployment/$s-deployment kubernetes.io/change-cause="commit ${{ github.sha }}" --overwrite
+          done
+
+      - name: Verificar el despliegue
+        run: |
+          for s in backend1 backend2 frontend; do
+            kubectl rollout status deployment/$s-deployment --timeout=180s
+          done
+          kubectl get deployments,services,hpa,pods
