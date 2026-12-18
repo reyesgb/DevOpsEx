@@ -24,7 +24,7 @@ jobs:
 
       # El stage "test" del Dockerfile ejecuta pytest; si falla, el build falla.
       - name: Construir y ejecutar pruebas
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./${{ matrix.service }}
           target: test
@@ -52,7 +52,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Construir y publicar imagen de producción
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./${{ matrix.service }}
           target: production
